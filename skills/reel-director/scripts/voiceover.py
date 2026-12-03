@@ -126,7 +126,9 @@ def _eleven(text: str, v: dict[str, Any], rate: str, mp3: Path) -> list[dict[str
                 **v.get("settings", {})}
     pct = float(re.sub(r"[^\d.+-]", "", rate or "0") or 0)
     settings["speed"] = round(min(1.2, max(0.7, settings["speed"] * (1 + pct / 100))), 3)
-    body = {"text": text, "model_id": v.get("model", "eleven_multilingual_v2"), "voice_settings": settings}
+    # `direction` (eleven_v3 audio tags, e.g. "[strong Colombian accent][warm]") steers accent and mood
+    body = {"text": (v.get("direction", "") + " " + text).strip(), "model_id": v.get("model", "eleven_multilingual_v2"),
+            "voice_settings": settings}
     if v.get("language"):
         body["language_code"] = v["language"]
     req = urllib.request.Request(
@@ -140,8 +142,13 @@ def _eleven(text: str, v: dict[str, Any], rate: str, mp3: Path) -> list[dict[str
     mp3.write_bytes(base64.b64decode(data["audio_base64"]))
     al = data.get("normalized_alignment") or data["alignment"]
     words: list[dict[str, Any]] = []
-    cur, start, end = "", 0.0, 0.0
+    cur, start, end, tag = "", 0.0, 0.0, False
     for ch, a, b in zip(al["characters"], al["character_start_times_seconds"], al["character_end_times_seconds"]):
+        if ch in "[]":  # audio tags are directions, not words
+            tag = ch == "["
+            continue
+        if tag:
+            continue
         if ch.isspace():
             if cur:
                 words.append({"text": cur, "start": start, "end": end})

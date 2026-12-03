@@ -22,6 +22,8 @@ folder; shot `file`s and the intro `plate` resolve from `stock_dir`.
   // "voice": {"engine": "elevenlabs", "voice": "<voice_id>", "model": "eleven_multilingual_v2",
   //           "language": "es", "settings": {"stability": 0.6, "style": 0.2, "speed": 0.9}}
   // scene `rate` scales `speed`; `pitch` is ignored. Library voices need a paid ElevenLabs plan.
+  // With "model": "eleven_v3", "direction": "[strong Colombian accent][warm, friendly]" steers
+  // accent and mood of any voice (stability must be 0, 0.5 or 1 on v3).
   "brand": {"logo": "brand/logo.png", "font_display": "fonts/montserrat.woff2"},
   "music": {"file": "music/bed.wav", "gain_db": -15, "from": 0},
   "intro": {                     // optional logo sting on black
