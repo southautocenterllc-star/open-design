@@ -18,6 +18,10 @@ folder; shot `file`s and the intro `plate` resolve from `stock_dir`.
     "rate": "+4%", "pitch": "+0Hz",
     "spoken": {"IAA": "I A A"}  // on-screen spelling -> how the voice must say it
   },
+  // or, for a human-sounding read: ElevenLabs (key from ELEVENLABS_API_KEY, never in the spec)
+  // "voice": {"engine": "elevenlabs", "voice": "<voice_id>", "model": "eleven_multilingual_v2",
+  //           "language": "es", "settings": {"stability": 0.6, "style": 0.2, "speed": 0.9}}
+  // scene `rate` scales `speed`; `pitch` is ignored. Library voices need a paid ElevenLabs plan.
   "brand": {"logo": "brand/logo.png", "font_display": "fonts/montserrat.woff2"},
   "music": {"file": "music/bed.wav", "gain_db": -15, "from": 0},
   "intro": {                     // optional logo sting on black
@@ -68,7 +72,11 @@ breaks a line. `top` is the y position in px.
 | `bid` | `on`, `win_on`, `from`, `to`, `cap`, `lot`, `currency`=`$`, `note`=`EJEMPLO ILUSTRATIVO`, `top`=990 |
 | `callout` | point `x`,`y` on the subject (px in the 1080×1920 frame), `text`, `sub`, label `lx`,`ly`,`width`=460, `size`=58 (defaults to the side with more room) — check the point lands on the subject in the contact sheet |
 | `lowerthird` | `title`, `sub`, `top`=1060, `icon`: `none` to drop the location pin |
+| `icons` | `items`: [{`icon`, `text`, `on`}] → row of round gold badges, `top`=300, `size`=34 |
 | `cta` | `on`, `button`, `detail`, `handle`, `logo` (defaults to brand logo), `icon`: `none` to drop the WhatsApp glyph |
+
+Icons (`icon` on `pill`, `chips` / `steps` items, `icons` items, `lowerthird`; `detail_icon` on `cta`):
+`wrench hammer spray sander tape palette sparkle star car crash shield clock phone pin check chat money`.
 
 ## Safe zones (checked by qa.py)
 

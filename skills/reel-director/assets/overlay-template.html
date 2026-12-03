@@ -87,9 +87,31 @@ const updaters = [];
 let GI = 0;  // index of the graphic being built: all boxes of one graphic share it (QA overlap groups)
 const box = (html, style) => { const d = document.createElement('div'); d.className = 'abs gfx'; d.dataset.g = GI; d.style.cssText = style; d.innerHTML = html; $('gfx').appendChild(d); return d; };
 const WA_ICON = '<svg width="64" height="64" viewBox="0 0 32 32"><path fill="#fff" d="M16 3C8.8 3 3 8.6 3 15.6c0 2.5.8 4.9 2.1 6.9L3.5 29l6.8-1.7c1.8 1 3.8 1.5 5.7 1.5 7.2 0 13-5.6 13-12.6S23.2 3 16 3zm0 23.4c-1.8 0-3.6-.5-5.2-1.4l-.4-.2-4 1 1-3.8-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6 0-5.8 4.8-10.5 10.6-10.5s10.6 4.7 10.6 10.5S21.8 26.4 16 26.4zm5.8-7.8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-1.9-.9-3.1-1.7-4.3-3.7-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5 1.9.8 2.6.9 3.6.7.6-.1 1.9-.8 2.1-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>';
+// line icons (24px grid, stroke) for steps / chips / checklist / pill / icons / lowerthird `icon`
+const ICONS = {
+  wrench: 'M14.7 6.3a4 4 0 0 0-5.3 5.3L3.5 17.5a1.4 1.4 0 0 0 0 2l1 1a1.4 1.4 0 0 0 2 0l5.9-5.9a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.3-.5-.5-2.3z',
+  hammer: 'M13 6l5 5M10.5 3.5l3-1 6 6-1 3-2.5-2.5-1 1-2.5-2.5 1-1zM12 9.5L4 17.5a1.4 1.4 0 0 0 0 2l.5.5a1.4 1.4 0 0 0 2 0l8-8',
+  spray: 'M3 7h9v5H3zM12 8.5h3.5M5 12l-.7 7h3.4l.7-7M18 6.5l3-1.5M18 8.5h3.5M18 10.5l3 1.5M7 7V4h3',
+  sander: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 4v2M12 18v2M4 12h2M18 12h2',
+  tape: 'M9 5a6 6 0 1 0 0 12A6 6 0 0 0 9 5zM9 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM15 11h6v4h-6',
+  palette: 'M12 3a9 9 0 0 0 0 18c1.3 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z',
+  star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 3 1.1-6.2L3 9.7l6.2-.9z',
+  car: 'M3 13l2-5.2A2 2 0 0 1 6.9 6.5h10.2a2 2 0 0 1 1.9 1.3L21 13v5h-3v-2H6v2H3zM3 13h18M7 15.2h.01M17 15.2h.01',
+  crash: 'M3 14l2-5a2 2 0 0 1 1.9-1.3H12M3 14h9M3 14v4h3v-2h6M16 3l1 3 3-1-1 3 3 1-3 1.5 1 3-3-1-1 3-1-3',
+  shield: 'M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6zM8.5 12l2.5 2.5 4.5-5',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2',
+  phone: 'M5 3.5h3.5l2 5-2.3 1.4a11 11 0 0 0 5.4 5.4l1.4-2.3 5 2V19a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3 5.5a2 2 0 0 1 2-2z',
+  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  chat: 'M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5',
+  money: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4M18 10v4',
+};
+const icon = (name, size = 40, color = 'currentColor', sw = 2.2) => ICONS[name]
+  ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none"><path d="${ICONS[name]}"/></svg>` : '';
 const BUILD = {
   pill(sc, g, out) {
-    const el = box(`<span class="pill">${rich(g.text)}</span>`, `left:0;width:${W}px;top:${g.top ?? 220}px;text-align:center`);
+    const el = box(`<span class="pill">${g.icon ? icon(g.icon, 34, '#f6cf6b') : ''}${rich(g.text)}</span>`, `left:0;width:${W}px;top:${g.top ?? 220}px;text-align:center`);
     const tin = when(sc, g, sc.start + .15); updaters.push((t) => pop(el, t, tin, out, 'up'));
   },
   headline(sc, g, out) {
@@ -121,7 +143,7 @@ const BUILD = {
   },
   chips(sc, g, out) {
     g.items.forEach((it, i) => {
-      const el = box(`<div class="chip ${g.tone === 'ok' ? 'ok' : ''}"><div class="x">${g.tone === 'ok' ? '✓' : '✕'}</div>${rich(it.text)}</div>`,
+      const el = box(`<div class="chip ${g.tone === 'ok' ? 'ok' : ''}"><div class="x">${it.icon ? icon(it.icon, 34, '#fff', 2.4) : g.tone === 'ok' ? '✓' : '✕'}</div>${rich(it.text)}</div>`,
         `left:90px;top:${(g.top ?? 300) + i * 140}px`);
       const tin = when(sc, it, sc.start + .3 + i * .6); updaters.push((t) => pop(el, t, tin, out, 'shake'));
     });
@@ -144,7 +166,7 @@ const BUILD = {
   },
   steps(sc, g, out) {
     g.items.forEach((it, i) => {
-      const el = box(`<span class="pill"><span class="tick" style="width:52px;height:52px;font-size:26px">${String(i + 1).padStart(2, '0')}</span>${rich(it.text)}</span>`,
+      const el = box(`<span class="pill"><span class="tick" style="width:${it.icon ? 64 : 52}px;height:${it.icon ? 64 : 52}px;font-size:26px">${it.icon ? icon(it.icon, 36, '#1a1105', 2.4) : String(i + 1).padStart(2, '0')}</span>${it.icon ? `<span class="muted" style="font-size:24px;letter-spacing:.1em;margin-right:-4px">${String(i + 1).padStart(2, '0')}</span>` : ''}${rich(it.text)}</span>`,
         `left:90px;top:${(g.top ?? 280) + i * 120}px`);
       const tin = when(sc, it, sc.start + .2 + i * .8); updaters.push((t) => pop(el, t, tin, out, 'left'));
     });
@@ -170,6 +192,17 @@ const BUILD = {
       dot.style.opacity = Math.sin(t * 9) > 0 ? 1 : .25;
       stamp.style.opacity = t < twin ? 0 : 1;
       stamp.style.transform = `rotate(-8deg) scale(${t < twin ? 2 : 2 - backOut(prog(t, twin, twin + .35))})`;
+    });
+  },
+  // a row of round gold icon badges with a label under each, popping in on their words
+  icons(sc, g, out) {
+    const n = g.items.length, gap = 26, tw = Math.min(240, (W - 240 - gap * (n - 1)) / n), x0 = (W - (n * tw + (n - 1) * gap)) / 2;
+    g.items.forEach((it, i) => {
+      const el = box(`<div style="display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center">
+          <div class="tick" style="width:${tw * .62}px;height:${tw * .62}px;box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 0 6px rgba(12,9,5,.55)">${icon(it.icon, tw * .3, '#1a1105', 2.2)}</div>
+          <div class="shadow" style="font-weight:900;font-size:${g.size ?? 34}px;line-height:1.05">${rich(it.text)}</div></div>`,
+        `left:${x0 + i * (tw + gap)}px;width:${tw}px;top:${g.top ?? 300}px`);
+      const tin = when(sc, it, sc.start + .25 + i * .35); updaters.push((t) => pop(el, t, tin, out, 'scale'));
     });
   },
   // a pulsing point on the subject, a line that draws itself, and a label card at its end
@@ -202,7 +235,7 @@ const BUILD = {
   lowerthird(sc, g, out) {
     const PIN = '<svg width="58" height="74" viewBox="0 0 24 30"><path fill="url(#lg)" d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 30 12 30s12-9.6 12-18.3C24 5.2 18.6 0 12 0zm0 16.5a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6z"/><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e2b453"/><stop offset="1" stop-color="#8a5d18"/></linearGradient></defs></svg>';
     const el = box(`<div style="display:flex;align-items:center;gap:26px;padding:26px 40px 26px 30px">
-        ${g.icon === 'none' ? '' : PIN}<div><div style="font-weight:900;font-size:${g.size ?? 62}px;line-height:1">${rich(g.title)}</div>
+        ${g.icon === 'none' ? '' : g.icon && g.icon !== 'pin' ? `<div class="tick" style="width:74px;height:74px">${icon(g.icon, 42, '#1a1105', 2.4)}</div>` : PIN}<div><div style="font-weight:900;font-size:${g.size ?? 62}px;line-height:1">${rich(g.title)}</div>
         ${g.sub ? `<div class="muted" style="margin-top:10px;font-size:24px;letter-spacing:.3em">${esc(g.sub)}</div>` : ''}</div></div>
         <div class="bar" style="position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:6px;background:linear-gradient(180deg,#fff3c4,#c8942f)"></div>`,
       `left:90px;top:${g.top ?? 1060}px;max-width:${W - 210}px;border-radius:20px;overflow:hidden;
@@ -222,7 +255,7 @@ const BUILD = {
     if (lg) lg.classList.add('shadow');
     const btn = box(`<div class="btn" style="display:inline-flex;align-items:center;gap:22px;padding:30px 46px;border-radius:999px;background:linear-gradient(180deg,#2fe476,#1aa84f);
         box-shadow:0 20px 50px rgba(0,0,0,.55),0 0 0 4px rgba(255,255,255,.15) inset;font-weight:900;font-size:46px;letter-spacing:.04em">${g.icon === 'none' ? '' : WA_ICON}${esc(g.button)}</div>
-      <div class="shadow" style="margin-top:34px;font-weight:800;font-size:66px;letter-spacing:.04em">${esc(g.detail || '')}</div>
+      <div class="shadow" style="margin-top:34px;font-weight:800;font-size:66px;letter-spacing:.04em;display:inline-flex;align-items:center;gap:18px">${g.detail_icon === 'none' ? '' : icon(g.detail_icon || 'phone', 54, '#f6cf6b', 2.4)}${esc(g.detail || '')}</div>
       <div class="shadow" style="margin-top:26px;font-weight:700;font-size:30px;letter-spacing:.32em;color:#e9dcc0">${esc(g.handle || '')}</div>`,
       `left:0;width:${W}px;top:${(g.top ?? 360) + 280}px;text-align:center`);
     const tin = when(sc, g, sc.start + .6), end = DUR + 1, b = btn.querySelector('.btn');

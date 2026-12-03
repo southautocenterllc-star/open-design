@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one voiceover clip per scene with word timings (edge-tts).
+"""Generate one voiceover clip per scene with word timings (edge-tts or ElevenLabs).
 
 Each scene's `say` text is spoken with the spec voice; `rate`/`pitch` on the
 scene override the defaults, which is what keeps the read from sounding
@@ -111,10 +111,58 @@ async def _edge(text: str, voice: str, rate: str, pitch: str, mp3: Path) -> list
     return words
 
 
+def _eleven(text: str, v: dict[str, Any], rate: str, mp3: Path) -> list[dict[str, Any]]:
+    """ElevenLabs TTS with character timestamps, folded into word timings.
+    The key comes from ELEVENLABS_API_KEY (never from the spec). `rate` ("+3%") scales the
+    voice's base `settings.speed` so per-line delivery works the same as with edge."""
+    import base64
+    import ssl
+    import urllib.error
+    import urllib.request
+    key = os.environ.get("ELEVENLABS_API_KEY")
+    if not key:
+        raise ReelError("ELEVENLABS_API_KEY is not set (load it from your .env, never put it in reel.json)")
+    settings = {"stability": 0.55, "similarity_boost": 0.8, "style": 0.2, "use_speaker_boost": True, "speed": 1.0,
+                **v.get("settings", {})}
+    pct = float(re.sub(r"[^\d.+-]", "", rate or "0") or 0)
+    settings["speed"] = round(min(1.2, max(0.7, settings["speed"] * (1 + pct / 100))), 3)
+    body = {"text": text, "model_id": v.get("model", "eleven_multilingual_v2"), "voice_settings": settings}
+    if v.get("language"):
+        body["language_code"] = v["language"]
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{v['voice']}/with-timestamps?output_format=mp3_44100_128",
+        data=json.dumps(body).encode(), headers={"xi-api-key": key, "Content-Type": "application/json"})
+    ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
+    try:
+        data = json.load(urllib.request.urlopen(req, context=ctx, timeout=120))
+    except urllib.error.HTTPError as exc:
+        raise ReelError(f"ElevenLabs {exc.code}: {exc.read()[:300]!r}") from exc
+    mp3.write_bytes(base64.b64decode(data["audio_base64"]))
+    al = data.get("normalized_alignment") or data["alignment"]
+    words: list[dict[str, Any]] = []
+    cur, start, end = "", 0.0, 0.0
+    for ch, a, b in zip(al["characters"], al["character_start_times_seconds"], al["character_end_times_seconds"]):
+        if ch.isspace():
+            if cur:
+                words.append({"text": cur, "start": start, "end": end})
+            cur = ""
+            continue
+        if not cur:
+            start = a
+        cur, end = cur + ch, b
+    if cur:
+        words.append({"text": cur, "start": start, "end": end})
+    words = [{**w, "text": re.sub(r"^[^\w]+|[^\w]+$", "", w["text"])} for w in words]
+    words = [w for w in words if w["text"]]
+    if not words:
+        raise ReelError(f"TTS returned no word timings for: {text[:60]}")
+    return words
+
+
 def make_voiceover(spec: dict[str, Any], work: Path, force: bool = False) -> list[dict[str, Any]]:
     v = spec["voice"]
-    if v["engine"] != "edge":
-        raise ReelError(f"voice engine {v['engine']!r} is not supported yet (use 'edge')")
+    if v["engine"] not in ("edge", "elevenlabs"):
+        raise ReelError(f"voice engine {v['engine']!r} is not supported (use 'edge' or 'elevenlabs')")
     spoken = v.get("spoken", {})
     out_dir = work / "vo"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -132,9 +180,13 @@ def make_voiceover(spec: dict[str, Any], work: Path, force: bool = False) -> lis
         wav = out_dir / f"{sid}.wav"
         parts, words, t0 = [], [], 0.0
         phrases = _phrases(text, sc.get("rate", v["rate"]), sc.get("pitch", v["pitch"]))
+        if v["engine"] == "elevenlabs":  # one request per line keeps its intonation continuous
+            phrases = [(" ".join(ph for ph, _, _ in phrases), phrases[0][1], phrases[0][2])]
         for i, (phrase, rate, pitch) in enumerate(phrases):
             mp3, part = out_dir / f"{sid}.{i}.mp3", out_dir / f"{sid}.{i}.wav"
-            pw = asyncio.run(_edge(_spoken_text(phrase, spoken), v["voice"], rate, pitch, mp3))
+            said = _spoken_text(phrase, spoken)
+            pw = (_eleven(said, v, rate, mp3) if v["engine"] == "elevenlabs"
+                  else asyncio.run(_edge(said, v["voice"], rate, pitch, mp3)))
             trim = max(pw[0]["start"] - 0.04, 0.0)
             run(["ffmpeg", "-v", "error", "-y", "-ss", f"{trim:.3f}", "-i", str(mp3), "-af",
                  "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.06,areverse,"

@@ -13,7 +13,7 @@ from typing import Any
 
 from reel_common import ReelError, load_json
 
-GRAPHIC_TYPES = {"pill", "headline", "logos", "chips", "checklist", "steps", "bid", "callout", "lowerthird", "cta"}
+GRAPHIC_TYPES = {"pill", "headline", "logos", "chips", "checklist", "steps", "bid", "callout", "lowerthird", "icons", "cta"}
 GRADES = {"cine", "vivid", "danger", "dark", "none"}
 
 
