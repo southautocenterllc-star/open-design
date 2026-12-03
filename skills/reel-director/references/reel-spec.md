@@ -85,3 +85,9 @@ Icons (`icon` on `pill`, `chips` / `steps` items, `icons` items, `lowerthird`; `
 On 1080×1920 the platform UI covers the top 200 px, the bottom 380 px and,
 below y=860, a 120 px column of action buttons on the right. Keep every graphic and the captions inside the
 remaining area; `qa.py` fails the reel otherwise.
+
+## Camera moves and themes
+
+- Shot `move`: `crash` (snap zoom-in, then a slow creep), `dolly` (strong push-in), `pan` (lateral slide). Omit it for the default gentle push in/out.
+- `brand.theme`: `chrome` swaps the gold palette of every graphic for silver (for black/silver marks). Omit it to keep gold.
+- An intro clip with no audio track is fine: the mix simply skips its sound.

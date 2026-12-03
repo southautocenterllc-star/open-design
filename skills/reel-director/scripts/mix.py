@@ -21,7 +21,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from reel_common import load_json, main_guard, run
+from reel_common import load_json, main_guard, probe, run
 from reel_spec import load_spec
 
 VOICE_CHAIN = ("aresample=48000,highpass=f=75,equalizer=f=200:t=q:w=1:g=2,equalizer=f=3000:t=q:w=1.5:g=1.5,"
@@ -64,7 +64,7 @@ def build_mix(spec: dict[str, Any], tl: dict[str, Any], work: Path) -> Path:
 
     intro_sc = next((s for s in tl["scenes"] if s.get("kind") == "intro"), None)
     intro = spec.get("intro")
-    if intro_sc and intro and intro.get("use_audio", True):
+    if intro_sc and intro and intro.get("use_audio", True) and probe(Path(intro["file"]))["has_audio"]:
         i = add_input("-i", intro["file"])
         chains.append(f"[{i}:a]aresample=48000,volume={intro.get('gain_db', 2)}dB,{delay(intro_sc['start'])},{pad}[intro]")
         labels.append("[intro]")

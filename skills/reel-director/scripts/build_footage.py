@@ -90,7 +90,17 @@ def layout(spec: dict[str, Any], vo: list[dict[str, Any]]) -> dict[str, Any]:
 def _shot_cmd(spec: dict[str, Any], sh: dict[str, Any], n: int, zoom_in: bool, out: Path) -> list[str]:
     w_out, h_out = spec["size"]
     z = f"'1+0.07*on/{n}'" if zoom_in else f"'1.07-0.07*on/{n}'"
-    zp = (f"zoompan=z={z}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w_out}x{h_out}:fps={spec['fps']}")
+    x = "'iw/2-(iw/zoom/2)'"
+    move = sh.get("move")  # camera moves: crash (snap zoom in, then creep), dolly (strong push), pan (lateral)
+    if move == "crash":
+        z = f"'1+0.3*(1-pow(1-min(on/9,1),3))+0.04*on/{n}'"
+    elif move == "dolly":
+        z = f"'1+0.2*on/{n}'"
+    elif move == "pan":
+        z, x = "'1.16'", f"'(iw-iw/zoom)*on/{n}'"
+    elif move:
+        raise ReelError(f"unknown move {move!r} (use crash, dolly or pan)")
+    zp = (f"zoompan=z={z}:x={x}:y='ih/2-(ih/zoom/2)':d=1:s={w_out}x{h_out}:fps={spec['fps']}")
     big = f"scale={w_out * 2}:{h_out * 2}:flags=lanczos,fps={spec['fps']}"
     enc = ["-frames:v", str(n), "-an", "-c:v", "libx264", "-crf", "14", "-preset", "medium", str(out)]
     if sh["kind"] == "intro":

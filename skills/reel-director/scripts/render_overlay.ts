@@ -14,7 +14,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 type Box = { id: string; x: number; y: number; w: number; h: number };
-type Timeline = { duration: number; fps: number };
+type Timeline = { duration: number; fps: number; brand?: { theme?: string } };
+
+// brand.theme swaps the template's gold palette; "chrome" suits silver/black marks
+const THEMES: Record<string, Record<string, string>> = {
+  chrome: { "#fff3c4": "#ffffff", "#f2c86a": "#dfe3e8", "#c8942f": "#8e96a1", "#f7dd95": "#f2f4f7",
+    "#8a5d18": "#454b54", "#fff1bf": "#ffffff", "#e2b453": "#b8bfc8", "#f6cf6b": "#e4e8ed", "#cdbf9f": "#c4c8cd",
+    "246,214,130": "222,228,236" },
+};
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +41,10 @@ async function main(): Promise<void> {
     throw new Error("playwright is not installed: npm i -g playwright (and a Chromium build)");
   }
   const tl = JSON.parse(readFileSync(resolve(work, "timeline.json"), "utf8")) as Timeline;
-  const template = readFileSync(resolve(here, "../assets/overlay-template.html"), "utf8");
+  let template = readFileSync(resolve(here, "../assets/overlay-template.html"), "utf8");
+  const theme = tl.brand?.theme;
+  if (theme && !THEMES[theme]) throw new Error(`unknown brand.theme ${theme} (have: ${Object.keys(THEMES).join(", ")})`);
+  for (const [from, to] of Object.entries(theme ? THEMES[theme] : {})) template = template.split(from).join(to);
   const page_html = template.replace("/*__DATA__*/", `window.TL = ${JSON.stringify(tl)};`);
   const htmlPath = resolve(work, "overlay.html");
   writeFileSync(htmlPath, page_html);
