@@ -89,5 +89,5 @@ remaining area; `qa.py` fails the reel otherwise.
 ## Camera moves and themes
 
 - Shot `move`: `crash` (snap zoom-in, then a slow creep), `dolly` (strong push-in), `pan` (lateral slide). Omit it for the default gentle push in/out.
-- `brand.theme`: `chrome` swaps the gold palette of every graphic for silver (for black/silver marks). Omit it to keep gold.
+- `brand.theme`: `chrome` swaps the gold palette of every graphic for silver (for black/silver marks); `tech` is a HUD look: dark glass panels with cut corners and a neon-blue edge, blue icons, uppercase captions with the spoken word boxed. Omit it to keep gold.
 - An intro clip with no audio track is fine: the mix simply skips its sound.
