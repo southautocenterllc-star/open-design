@@ -112,6 +112,8 @@ def _shot_cmd(spec: dict[str, Any], sh: dict[str, Any], n: int, zoom_in: bool, o
         crop = f"crop={cw}:{h}:{x}:0,"
     speed = sh.get("speed", 1)
     pts = f"setpts={1 / speed:.4f}*PTS," if speed != 1 else ""
+    # hold the last frame if the source ends early, so a short clip can never shift the cut list
+    pts += f"tpad=stop_mode=clone:stop_duration={n / spec['fps'] + 1:.2f},"
     vf = f"{pts}{crop}{big},{zp},{GRADES[sh.get('grade', 'cine')]},{FINISH}"
     return ["ffmpeg", "-v", "error", "-y", "-ss", f"{sh.get('from', 0):.3f}", "-i", sh["file"],
             "-map", "0:v:0", "-vf", vf, *enc]

@@ -81,6 +81,7 @@ FFmpeg 6+, Python 3.10+, `pip install edge-tts`, Node 22.18+ with
 | `voiceover.py` | edge-tts per scene, per-line rate/pitch, word timings, pronunciation map |
 | `build_footage.py` | word-timed layout → `timeline.json`; 9:16 crop, push-in/out, grade, vignette, grain; intro screen-blended over a plate; parallel + cached |
 | `render_overlay.ts` | renders `assets/overlay-template.html` (pill, headline, logos, chips, checklist, steps, bid, callout, lowerthird, cta, karaoke captions) to PNG-alpha MOV; exports `layout.json` |
+| `photo3d.ts` | turns client photos into 3D clips (Chromium CSS 3D): `flip` before→after timed with `--at`/`--turn`, `orbit` carousel, `tilt` floating card; use the clips as shots |
 | `mix.py` | warm voice chain + room, ducked music, whooshes on cuts, sub hits, -14 LUFS; final H.264/AAC MP4 |
 | `qa.py` | size/fps/duration, loudness and true peak, platform safe zones, overlaps, black/frozen frames, soft upscales, shot pacing, contact sheet |
 | `transcribe.py` + `plan_cuts.py` | talking-head mode: word-level transcript → cut plan removing dead air, retakes, fillers |
