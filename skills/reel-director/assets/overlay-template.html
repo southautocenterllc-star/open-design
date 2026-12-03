@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<!-- reel-director overlay: transparent graphics layer, every frame is a pure function of t.
+     render_overlay.ts injects window.TL (timeline.json) at the DATA marker below. -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:transparent;overflow:hidden}
+#stage{position:relative;overflow:hidden;font-family:"Display","Montserrat","Arial",sans-serif;color:#fff}
+.abs{position:absolute}.layer{position:absolute;inset:0}
+.gold{background:linear-gradient(172deg,#fff3c4 0%,#f2c86a 30%,#c8942f 58%,#f7dd95 76%,#8a5d18 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.shadow{filter:drop-shadow(0 6px 22px rgba(0,0,0,.75))}
+.pill{display:inline-flex;align-items:center;gap:16px;padding:18px 30px;border-radius:999px;background:rgba(12,9,5,.62);
+  border:2px solid rgba(242,200,106,.75);font-weight:800;font-size:34px;letter-spacing:.12em;text-transform:uppercase;
+  box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.card{border-radius:30px;background:linear-gradient(135deg,rgba(28,21,10,.88),rgba(8,6,4,.92));
+  border:2px solid rgba(242,200,106,.6);box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,240,200,.2)}
+.tile{border-radius:20px;overflow:hidden;border:3px solid rgba(242,200,106,.85);box-shadow:0 24px 50px rgba(0,0,0,.6)}
+.tile img{display:block;width:100%;height:100%;object-fit:cover}
+.chip{display:inline-flex;align-items:center;gap:18px;padding:20px 30px;border-radius:22px;font-weight:900;font-size:50px;
+  background:linear-gradient(135deg,rgba(120,14,14,.92),rgba(60,6,6,.92));border:2px solid #ff5a4f;box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.chip.ok{background:linear-gradient(135deg,rgba(14,90,40,.92),rgba(6,45,20,.92));border-color:#2fe476}
+.x{width:58px;height:58px;border-radius:50%;background:#ff3b30;display:grid;place-items:center;font-size:36px;font-weight:900}
+.chip.ok .x{background:#1aa84f}
+.row{display:flex;align-items:center;gap:24px;font-weight:800;font-size:46px;padding:20px 0;border-top:1px solid rgba(242,200,106,.25)}
+.tick{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:38px;font-weight:900;color:#1a1105;
+  background:radial-gradient(circle at 35% 30%,#fff1bf,#e2b453 55%,#8a5d18)}
+.big{font-weight:900;text-align:center;line-height:.98}
+.live{display:inline-flex;align-items:center;gap:12px;font-weight:800;font-size:24px;letter-spacing:.22em}
+.dot{width:16px;height:16px;border-radius:50%;background:#ff3b30;box-shadow:0 0 14px #ff3b30}
+.stamp{position:absolute;right:26px;top:118px;padding:8px 20px;border:4px solid #2fe476;color:#2fe476;border-radius:14px;
+  font-weight:900;font-size:44px;letter-spacing:.06em;background:rgba(10,40,20,.55)}
+.muted{color:#cdbf9f;font-weight:700;letter-spacing:.2em}
+#caps{position:absolute;left:120px;right:120px;text-align:center;font-weight:800;font-size:80px;line-height:1.12;
+  paint-order:stroke fill;-webkit-text-stroke:10px rgba(0,0,0,.85);text-shadow:0 8px 26px rgba(0,0,0,.7)}
+#caps span{display:inline-block;margin:0 .14em;transform-origin:50% 70%}
+#caps span.on{color:#f6cf6b}
+</style></head>
+<body><div id="stage"><div class="layer" id="shade"></div><div class="layer" id="gfx"></div><div id="caps"></div>
+<div class="abs" id="sweep"></div><div class="layer" id="fade" style="background:#000;opacity:0"></div></div>
+<script>/*__DATA__*/</script>
+<script>
+const TL = window.TL, [W, H] = TL.size, DUR = TL.duration, BRAND = TL.brand || {};
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const expoOut = (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+const backOut = (p) => { const c1 = 1.6, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]/g, '');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const url = (p) => (/^(https?|file|data):/.test(p) ? p : 'file://' + encodeURI(p));
+// "*gold*" segments and \n line breaks inside text
+const rich = (s) => esc(s).replace(/\*([^*]+)\*/g, '<span class="gold">$1</span>').replace(/\n/g, '<br>');
+
+const stage = $('stage');
+Object.assign(stage.style, { width: W + 'px', height: H + 'px' });
+document.documentElement.style.cssText = document.body.style.cssText = `width:${W}px;height:${H}px`;
+if (BRAND.font_display) document.head.insertAdjacentHTML('beforeend',
+  `<style>@font-face{font-family:"Display";src:url("${url(BRAND.font_display)}");font-weight:100 900}</style>`);
+$('shade').style.background = 'linear-gradient(180deg,rgba(0,0,0,.7) 0%,rgba(0,0,0,.35) 25%,rgba(0,0,0,0) 42%,rgba(0,0,0,0) 55%,rgba(0,0,0,.72) 100%)';
+Object.assign($('sweep').style, { width: '900px', height: H * 1.7 + 'px', left: 0, top: -H / 3 + 'px', opacity: 0,
+  background: 'linear-gradient(90deg,transparent,rgba(246,214,130,0) 20%,rgba(246,214,130,.55) 45%,rgba(255,251,233,.8) 50%,rgba(246,214,130,.55) 55%,rgba(246,214,130,0) 80%,transparent)' });
+$('caps').style.top = (TL.captions_top || 1290) + 'px';
+
+function wordAt(sc, word, nth = 0) {
+  const hits = sc.words.filter((w) => norm(w.text).startsWith(norm(word)));
+  if (!hits[nth]) throw new Error(`graphic trigger "${word}" not spoken in scene ${sc.id}`);
+  return hits[nth].start;
+}
+const when = (sc, g, dflt) => (g.on ? wordAt(sc, g.on) - 0.05 : g.at != null ? sc.start + g.at : dflt);
+
+function pop(el, t, tIn, tOut, kind = 'up', dist = 60) {
+  const pi = kind === 'scale' ? backOut(prog(t, tIn, tIn + .42)) : expoOut(prog(t, tIn, tIn + .5));
+  const po = prog(t, tOut - .18, tOut), o = prog(t, tIn, tIn + .18) * (1 - po);
+  let tf = '';
+  if (kind === 'up') tf = `translateY(${(1 - pi) * dist}px)`;
+  if (kind === 'left') tf = `translateX(${(1 - pi) * -W}px)`;
+  if (kind === 'scale') tf = `scale(${0.6 + 0.4 * pi})`;
+  if (kind === 'mask') { tf = `translateY(${(1 - pi) * 50}px)`; el.style.clipPath = `inset(-20% -10% ${(1 - pi) * 100}% -10%)`; }
+  if (kind === 'shake') { const s = prog(t, tIn, tIn + .45); tf = `translateX(${Math.sin(s * 40) * 18 * (1 - s)}px) scale(${0.85 + .15 * expoOut(s)})`; }
+  el.style.transform = tf + (po > 0 ? ` translateY(${-30 * po}px)` : '');
+  el.style.opacity = t < tIn ? 0 : o;
+}
+
+// ---- build every graphic once; each gets an update(t) closure ----
+const updaters = [];
+let GI = 0;  // index of the graphic being built: all boxes of one graphic share it (QA overlap groups)
+const box = (html, style) => { const d = document.createElement('div'); d.className = 'abs gfx'; d.dataset.g = GI; d.style.cssText = style; d.innerHTML = html; $('gfx').appendChild(d); return d; };
+const WA_ICON = '<svg width="64" height="64" viewBox="0 0 32 32"><path fill="#fff" d="M16 3C8.8 3 3 8.6 3 15.6c0 2.5.8 4.9 2.1 6.9L3.5 29l6.8-1.7c1.8 1 3.8 1.5 5.7 1.5 7.2 0 13-5.6 13-12.6S23.2 3 16 3zm0 23.4c-1.8 0-3.6-.5-5.2-1.4l-.4-.2-4 1 1-3.8-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6 0-5.8 4.8-10.5 10.6-10.5s10.6 4.7 10.6 10.5S21.8 26.4 16 26.4zm5.8-7.8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-1.9-.9-3.1-1.7-4.3-3.7-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5 1.9.8 2.6.9 3.6.7.6-.1 1.9-.8 2.1-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>';
+const BUILD = {
+  pill(sc, g, out) {
+    const el = box(`<span class="pill">${rich(g.text)}</span>`, `left:0;width:${W}px;top:${g.top ?? 220}px;text-align:center`);
+    const tin = when(sc, g, sc.start + .15); updaters.push((t) => pop(el, t, tin, out, 'up'));
+  },
+  headline(sc, g, out) {
+    const el = box(rich(g.text), `left:110px;width:${W - 220}px;top:${g.top ?? 420}px;font-size:${g.size ?? 120}px` + (g.glow ? ';filter:drop-shadow(0 0 30px rgba(242,200,106,.45)) drop-shadow(0 10px 26px rgba(0,0,0,.8))' : ''));
+    el.classList.add('big'); if (!g.glow) el.classList.add('shadow'); if (g.style === 'gold') el.classList.add('gold');
+    const tin = when(sc, g, sc.start + .1);
+    let fitted = false;  // a single long word must not overflow into the platform UI
+    updaters.push((t) => { if (!fitted) { fitted = true; for (let fs = g.size ?? 120; el.scrollWidth > el.clientWidth && fs > 40; fs -= 4) el.style.fontSize = fs + 'px'; }
+      pop(el, t, tin, out, g.anim || 'scale'); const p = prog(t, tin, out); if (g.grow && p > 0 && p < 1) el.style.transform += ` scale(${1 + .05 * p})`; });
+  },
+  logos(sc, g, out) {
+    const n = g.items.length, gap = 30, tw = Math.min(300, (W - 120 - gap * (n - 1)) / n);
+    const el = box('', `left:0;width:${W}px;top:${g.top ?? 250}px;height:${(g.caption ? 420 : 260)}px`);
+    g.items.forEach((it, i) => {
+      const h = it.h ? it.h * tw / it.w : tw * .8;
+      const tile = document.createElement('div'); tile.className = 'abs tile';
+      tile.style.cssText = `left:${(W - (n * tw + (n - 1) * gap)) / 2 + i * (tw + gap)}px;top:${(tw * .82 - h) / 2}px;width:${tw}px;height:${h}px`;
+      tile.innerHTML = `<img src="${url(it.src)}">`; el.appendChild(tile);
+      const tin = when(sc, it, sc.start + .2 + i * .25); updaters.push((t) => pop(tile, t, tin, out, 'scale'));
+    });
+    if (g.caption) {
+      const c = document.createElement('div'); c.className = 'abs big shadow';
+      c.style.cssText = `left:0;width:${W}px;top:${tw * .82 + 50}px;font-size:64px`;
+      c.innerHTML = rich(g.caption) + (g.caption_sub ? `<br><span style="font-size:42px;letter-spacing:.2em">${rich(g.caption_sub)}</span>` : '');
+      el.appendChild(c); const tin = when(sc, { on: g.caption_on, at: g.caption_at }, sc.start + .8);
+      updaters.push((t) => pop(c, t, tin, out, 'up'));
+    }
+    updaters.push((t) => { el.style.opacity = t >= sc.start - .05 && t < out ? 1 : 0; });
+  },
+  chips(sc, g, out) {
+    g.items.forEach((it, i) => {
+      const el = box(`<div class="chip ${g.tone === 'ok' ? 'ok' : ''}"><div class="x">${g.tone === 'ok' ? '✓' : '✕'}</div>${rich(it.text)}</div>`,
+        `left:90px;top:${(g.top ?? 300) + i * 140}px`);
+      const tin = when(sc, it, sc.start + .3 + i * .6); updaters.push((t) => pop(el, t, tin, out, 'shake'));
+    });
+  },
+  checklist(sc, g, out) {
+    const el = box(`<div class="gold" style="font-weight:800;font-size:30px;letter-spacing:.3em;margin-bottom:14px">${esc(g.title || '')}</div>` +
+      g.items.map((it) => `<div class="row"><div class="tick">✓</div>${rich(it.text)}</div>`).join(''),
+      `left:80px;top:${g.top ?? 260}px;width:${W - 160}px;padding:40px 46px 24px`);
+    el.classList.add('card');
+    const tin = when(sc, g, sc.start + .05);
+    const rows = [...el.querySelectorAll('.row')];
+    updaters.push((t) => {
+      pop(el, t, tin, out, 'up', 80);
+      g.items.forEach((it, i) => {
+        const tw = when(sc, it, tin + .4 + i * .6), p = expoOut(prog(t, tw, tw + .4));
+        rows[i].style.opacity = .35 + .65 * p;
+        rows[i].querySelector('.tick').style.transform = `scale(${t < tw ? .0001 : backOut(prog(t, tw, tw + .4))})`;
+      });
+    });
+  },
+  steps(sc, g, out) {
+    g.items.forEach((it, i) => {
+      const el = box(`<span class="pill"><span class="tick" style="width:52px;height:52px;font-size:26px">${String(i + 1).padStart(2, '0')}</span>${rich(it.text)}</span>`,
+        `left:90px;top:${(g.top ?? 280) + i * 120}px`);
+      const tin = when(sc, it, sc.start + .2 + i * .8); updaters.push((t) => pop(el, t, tin, out, 'left'));
+    });
+  },
+  bid(sc, g, out) {
+    const cur = g.currency || '$', fmt = (v) => cur + Math.round(v).toLocaleString('en-US');
+    const el = box(`<div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="live"><span class="dot"></span>${esc(g.label || 'SUBASTA EN VIVO')}</span><span class="muted" style="font-size:22px">${esc(g.lot || '')}</span></div>
+      <div class="muted" style="margin-top:14px;font-size:24px;letter-spacing:.3em">${esc(g.current_label || 'PUJA ACTUAL')}</div>
+      <div class="gold amt" style="font-weight:900;font-size:96px;line-height:1.05"></div>
+      <div style="height:10px;border-radius:6px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden"><div class="bar" style="height:100%;width:0;background:linear-gradient(90deg,#c8942f,#f7dd95)"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-weight:700;font-size:24px;color:#e9dcc0">
+        <span>${esc(g.cap_label || 'Tu tope')}: <b style="color:#f6cf6b">${fmt(g.cap)}</b></span><span style="opacity:.55;font-size:18px;letter-spacing:.15em">${esc(g.note || 'EJEMPLO ILUSTRATIVO')}</span></div>
+      <div class="stamp" style="transform:rotate(-8deg)">${esc(g.win_text || '¡GANADA!')}</div>`,
+      `left:120px;top:${g.top ?? 990}px;width:${W - 240}px;padding:24px 36px 22px`);
+    el.classList.add('card');
+    const tin = when(sc, g, sc.start + .2), twin = g.win_on ? wordAt(sc, g.win_on) : out - .8;
+    const steps = 10, amt = el.querySelector('.amt'), bar = el.querySelector('.bar'), stamp = el.querySelector('.stamp'), dot = el.querySelector('.dot');
+    updaters.push((t) => {
+      pop(el, t, tin, out, 'up', 70);
+      const k = Math.floor(prog(t, tin + .2, twin - .1) * steps + 1e-6) / steps, v = g.from + (g.to - g.from) * k;
+      amt.textContent = fmt(Math.round(v / 50) * 50); bar.style.width = (100 * v / g.cap).toFixed(1) + '%';
+      dot.style.opacity = Math.sin(t * 9) > 0 ? 1 : .25;
+      stamp.style.opacity = t < twin ? 0 : 1;
+      stamp.style.transform = `rotate(-8deg) scale(${t < twin ? 2 : 2 - backOut(prog(t, twin, twin + .35))})`;
+    });
+  },
+  // a pulsing point on the subject, a line that draws itself, and a label card at its end
+  callout(sc, g, out) {
+    const lw = g.width ?? 460, lx = g.lx ?? (g.x > W / 2 ? g.x - lw - 120 : g.x + 120), ly = g.ly ?? g.y - 160;
+    const ex = lx > g.x ? lx : lx + lw, ey = ly + 50;
+    const x0 = Math.min(g.x, ex) - 30, y0 = Math.min(g.y, ey) - 30, bw = Math.abs(ex - g.x) + 60, bh = Math.abs(ey - g.y) + 60;
+    const len = Math.hypot(ex - g.x, ey - g.y);
+    const line = box(`<svg width="${bw}" height="${bh}" style="overflow:visible">
+        <circle class="ring" cx="${g.x - x0}" cy="${g.y - y0}" r="18" fill="none" stroke="#f6cf6b" stroke-width="3"/>
+        <circle class="pt" cx="${g.x - x0}" cy="${g.y - y0}" r="11" fill="#f6cf6b"/>
+        <line class="ln" x1="${g.x - x0}" y1="${g.y - y0}" x2="${ex - x0}" y2="${ey - y0}" stroke="#f6cf6b" stroke-width="4"
+          stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${len}"/></svg>`, `left:${x0}px;top:${y0}px`);
+    line.classList.add('shadow');
+    const lab = box(`<div class="card" style="padding:22px 32px 24px;border-radius:24px">
+        ${g.sub ? `<div class="gold" style="font-weight:800;font-size:26px;letter-spacing:.28em;margin-bottom:8px">${esc(g.sub)}</div>` : ''}
+        <div style="font-weight:900;font-size:${g.size ?? 58}px;line-height:1.02">${rich(g.text)}</div></div>`,
+      `left:${lx}px;top:${ly}px;width:${lw}px`);
+    const tin = when(sc, g, sc.start + .2), ln = line.querySelector('.ln'), ring = line.querySelector('.ring'), pt = line.querySelector('.pt');
+    updaters.push((t) => {
+      const on = t >= tin && t < out, po = prog(t, out - .18, out);
+      line.style.opacity = on ? 1 - po : 0;
+      pt.setAttribute('r', 11 * backOut(prog(t, tin, tin + .3)));
+      const pulse = ((t - tin) % 1.1) / 1.1; ring.setAttribute('r', 14 + 30 * pulse); ring.style.opacity = t < tin ? 0 : 1 - pulse;
+      ln.setAttribute('stroke-dashoffset', len * (1 - expoOut(prog(t, tin + .15, tin + .6))));
+      pop(lab, t, tin + .45, out, 'up', 30);
+    });
+  },
+  // location / name strap: gold bar wipes in, then the text is revealed left to right
+  lowerthird(sc, g, out) {
+    const PIN = '<svg width="58" height="74" viewBox="0 0 24 30"><path fill="url(#lg)" d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 30 12 30s12-9.6 12-18.3C24 5.2 18.6 0 12 0zm0 16.5a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6z"/><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e2b453"/><stop offset="1" stop-color="#8a5d18"/></linearGradient></defs></svg>';
+    const el = box(`<div style="display:flex;align-items:center;gap:26px;padding:26px 40px 26px 30px">
+        ${g.icon === 'none' ? '' : PIN}<div><div style="font-weight:900;font-size:${g.size ?? 62}px;line-height:1">${rich(g.title)}</div>
+        ${g.sub ? `<div class="muted" style="margin-top:10px;font-size:24px;letter-spacing:.3em">${esc(g.sub)}</div>` : ''}</div></div>
+        <div class="bar" style="position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:6px;background:linear-gradient(180deg,#fff3c4,#c8942f)"></div>`,
+      `left:90px;top:${g.top ?? 1060}px;max-width:${W - 210}px;border-radius:20px;overflow:hidden;
+       background:linear-gradient(90deg,rgba(10,8,5,.9),rgba(10,8,5,.55));box-shadow:0 24px 60px rgba(0,0,0,.55)`);
+    const tin = when(sc, g, sc.start + .2);
+    updaters.push((t) => {
+      const p = expoOut(prog(t, tin + .1, tin + .7)), po = prog(t, out - .18, out);
+      el.style.opacity = t < tin || t >= out ? 0 : 1 - po;
+      el.style.clipPath = `inset(0 ${(1 - p) * 100}% 0 0 round 20px)`;
+      el.style.transform = `translateX(${(1 - expoOut(prog(t, tin, tin + .4))) * -40}px)`;
+    });
+  },
+  cta(sc, g, out) {
+    const dim = box('', `left:0;top:0;width:${W}px;height:${H}px;background:radial-gradient(ellipse 80% 55% at 50% 45%,rgba(0,0,0,.35),rgba(0,0,0,.82))`);
+    const logo = g.logo || BRAND.logo;
+    const lg = logo ? box(`<img src="${url(logo)}" style="width:100%">`, `left:170px;top:${g.top ?? 360}px;width:${W - 340}px`) : null;
+    if (lg) lg.classList.add('shadow');
+    const btn = box(`<div class="btn" style="display:inline-flex;align-items:center;gap:22px;padding:30px 46px;border-radius:999px;background:linear-gradient(180deg,#2fe476,#1aa84f);
+        box-shadow:0 20px 50px rgba(0,0,0,.55),0 0 0 4px rgba(255,255,255,.15) inset;font-weight:900;font-size:46px;letter-spacing:.04em">${g.icon === 'none' ? '' : WA_ICON}${esc(g.button)}</div>
+      <div class="shadow" style="margin-top:34px;font-weight:800;font-size:66px;letter-spacing:.04em">${esc(g.detail || '')}</div>
+      <div class="shadow" style="margin-top:26px;font-weight:700;font-size:30px;letter-spacing:.32em;color:#e9dcc0">${esc(g.handle || '')}</div>`,
+      `left:0;width:${W}px;top:${(g.top ?? 360) + 280}px;text-align:center`);
+    const tin = when(sc, g, sc.start + .6), end = DUR + 1, b = btn.querySelector('.btn');
+    let fitted = false;  // long button labels shrink to stay clear of the right-hand action buttons
+    updaters.push((t) => {
+      if (!fitted) { fitted = true; for (let fs = 46; b.offsetWidth > W - 260 && fs > 30; fs -= 2) b.style.fontSize = fs + 'px'; }
+      dim.style.opacity = expoOut(prog(t, sc.start, sc.start + .5)) * (t < end ? 1 : 0);
+      if (lg) pop(lg, t, sc.start + .1, end, 'scale');
+      pop(btn, t, tin, end, 'up', 90);
+      b.style.transform = t - tin > .6 ? `scale(${1 + .04 * Math.max(0, Math.sin((t - tin - .6) * 5))})` : '';
+    });
+  },
+};
+for (const sc of TL.scenes) for (const g of sc.graphics || []) {
+  const out = g.hold ? DUR + 1 : g.until ? wordAt(sc, g.until) : sc.end;
+  BUILD[g.type](sc, g, out);
+  GI++;
+}
+
+// ---- karaoke captions: groups of up to 3 words, active word in accent ----
+const groups = [];
+for (const sc of TL.scenes) if (sc.captions !== false)
+  for (let i = 0; i < sc.words.length; i += 3) groups.push({ sc: sc.id, words: sc.words.slice(i, i + 3) });
+groups.forEach((g, i) => { const n = groups[i + 1]; g.start = g.words[0].start - .06;
+  g.end = n && n.sc === g.sc ? n.words[0].start - .02 : g.words[g.words.length - 1].end + .3; });
+let capKey = null;
+function caps(t) {
+  const el = $('caps'), g = groups.find((g) => t >= g.start && t < g.end);
+  if (!g) { el.innerHTML = ''; capKey = null; return; }
+  if (capKey !== g) {
+    el.innerHTML = g.words.map((w) => `<span>${esc(w.text)}</span>`).join(' '); capKey = g;
+    // never more than two lines: long words shrink instead of pushing into the bottom UI zone
+    for (let fs = 80; fs >= 52; fs -= 4) { el.style.fontSize = fs + 'px'; if (el.offsetHeight <= fs * 1.12 * 2 + 4) break; }
+  }
+  g.words.forEach((w, i) => {
+    const s = el.children[i], on = t >= w.start - .03, p = expoOut(prog(t, w.start - .03, w.start + .17));
+    s.className = on && t < (g.words[i + 1]?.start ?? g.end) ? 'on' : '';
+    s.style.opacity = on ? 1 : .55;
+    s.style.transform = `scale(${on ? 1 + .1 * (1 - p) + (s.className ? .04 : 0) : 1})`;
+  });
+  el.style.transform = `translateY(${(1 - expoOut(prog(t, g.start, g.start + .2))) * 24}px)`;
+}
+
+window.renderFrame = (t) => {
+  for (const u of updaters) u(t);
+  const intro = TL.scenes.find((s) => s.kind === 'intro' || s.id === 'intro');
+  $('shade').style.opacity = intro && t >= intro.start && t < intro.end ? 0 : 1;
+  let sw = 0, sp = 0;
+  for (const s of TL.scenes.slice(1)) { const q = prog(t, s.start - .2, s.start + .2); if (q > 0 && q < 1) { sw = Math.sin(Math.PI * q); sp = q; } }
+  $('sweep').style.transform = `translateX(${-1000 + 2300 * sp}px) rotate(18deg)`; $('sweep').style.opacity = sw;
+  $('fade').style.opacity = prog(t, DUR - .35, DUR);
+  caps(t);
+};
+// boxes of what is actually visible (text runs, images, cards, pills), used by qa.py
+// for safe-zone / overlap checks. Full-width wrappers are not measured, only their content.
+function visibleRect(el) {
+  if (el.matches('.card,.pill,.chip,.tile,.btn')) return el.getBoundingClientRect();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (r) => { if (r.width < 1 || r.height < 1) return; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); };
+  el.querySelectorAll('.card,.pill,.chip,.tile,.btn,img,svg').forEach((k) => add(k.getBoundingClientRect()));
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent.trim()) continue;
+    const r = document.createRange(); r.selectNodeContents(n); for (const rr of r.getClientRects()) add(rr);
+  }
+  return x0 === Infinity ? null : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+window.layoutAt = (t) => {
+  window.renderFrame(t);
+  const items = [];
+  const shown = (el) => { for (let e = el; e && e !== stage; e = e.parentElement) if (+getComputedStyle(e).opacity < .5) return false; return true; };
+  const push = (el, id) => { if (!shown(el)) return; const r = visibleRect(el);
+    if (r && r.width > 2 && r.height > 2) items.push({ id, x: r.x, y: r.y, w: r.width, h: r.height }); };
+  [...document.querySelectorAll('#gfx > .gfx')].forEach((el, i) => {
+    if (el.style.background.includes('radial-gradient')) return;  // CTA dim layer is full-frame by design
+    const kids = el.querySelector('.tile') && !el.classList.contains('card') ? [...el.children] : [el];
+    kids.forEach((k, j) => push(k, `g${el.dataset.g}.${i}.${j}`));
+  });
+  if ($('caps').children.length) push($('caps'), 'captions');
+  return items;
+};
+window.TIMELINE = { DUR, FPS: TL.fps, W, H };
+window.timelineReady = Promise.all([...document.images].map((im) => im.complete ? 1 : new Promise((r) => { im.onload = r; im.onerror = r; })))
+  .then(() => document.fonts.ready).then(() => { window.renderFrame(0); return true; });
+</script>
+</body></html>

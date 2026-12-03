@@ -1,0 +1,77 @@
+# reel.json — spec reference
+
+One JSON file describes one reel. Relative paths resolve from the spec's
+folder; shot `file`s and the intro `plate` resolve from `stock_dir`.
+
+```jsonc
+{
+  "title": "Short internal name",
+  "size": [1080, 1920],          // default; 9:16 vertical
+  "fps": 30,                     // default
+  "gap": 0.25,                   // silence after each line (s)
+  "end_hold": 3.0,               // extra time on the last scene (CTA)
+  "captions_top": 1290,          // y of the karaoke captions (keep >= 200 px above the bottom UI zone)
+  "stock_dir": "stock/",
+  "voice": {
+    "engine": "edge",            // edge-tts (free). Per-scene rate/pitch override these.
+    "voice": "es-CO-SalomeNeural",
+    "rate": "+4%", "pitch": "+0Hz",
+    "spoken": {"IAA": "I A A"}  // on-screen spelling -> how the voice must say it
+  },
+  "brand": {"logo": "brand/logo.png", "font_display": "fonts/montserrat.woff2"},
+  "music": {"file": "music/bed.wav", "gain_db": -15, "from": 0},
+  "intro": {                     // optional logo sting on black
+    "file": "brand/intro.mp4", "duration": 3.04, "vo_offset": 0.3, "gain_db": 2,
+    "plate": {"file": "drone.mov", "start": 18}   // footage the black is replaced with
+  },
+  "scenes": [ /* see below */ ]
+}
+```
+
+## Scenes
+
+```jsonc
+{
+  "id": "hook",                          // unique
+  "kind": "scene",                       // or "intro" (plays the intro clip; no shots)
+  "say": "Mientras tú lo piensas… otros ya están ganando dinero.",
+  "rate": "+5%", "pitch": "+2Hz",        // optional delivery for this line
+  "captions": true,                      // false when a big headline already carries the words
+  "shots": [
+    {"file": "aerial_lot.mov", "from": 1.0, "until": "ganando"},   // runs until that word is spoken
+    {"file": "money.mp4", "from": 0, "cx": 0.5, "grade": "cine", "speed": 1}  // last shot: no until
+  ],
+  "graphics": [ /* see below */ ]
+}
+```
+
+Shot fields: `file`, `from` (source seconds), `until` (spoken word, prefix
+and accent-insensitive; `until_nth` picks a later occurrence), `cx` (horizontal
+centre of the 9:16 crop, 0–1), `grade` (`cine` | `vivid` for paint/product/phone footage: denoise + sharpen + richer colour | `danger` | `dark` | `none`),
+`speed` (0.6 = slow motion; use on 50/60 fps sources).
+
+## Graphics
+
+Every graphic appears on the spoken word in `on` (or `at` seconds after the
+scene starts) and leaves at the scene end, at the word in `until`, or never
+with `"hold": true`. In text, `*word*` renders in the gold accent and `\n`
+breaks a line. `top` is the y position in px.
+
+| type | fields |
+|---|---|
+| `pill` | `text`, `top`=220 |
+| `headline` | `text`, `size`=120, `top`=420, `style`: `gold`, `anim`: `scale`/`up`/`mask`, `glow`, `grow` (long words shrink to fit) |
+| `logos` | `items`: [{`src`, `w`, `h`, `on`}], `top`=250, `caption`, `caption_sub`, `caption_on` |
+| `chips` | `items`: [{`text`, `on`}], `tone`: `danger` (✕ red) / `ok` (✓ green), `top`=300 |
+| `checklist` | `title`, `items`: [{`text`, `on`}], `top`=260 |
+| `steps` | `items`: [{`text`, `on`}] → numbered pills sliding in, `top`=280 |
+| `bid` | `on`, `win_on`, `from`, `to`, `cap`, `lot`, `currency`=`$`, `note`=`EJEMPLO ILUSTRATIVO`, `top`=990 |
+| `callout` | point `x`,`y` on the subject (px in the 1080×1920 frame), `text`, `sub`, label `lx`,`ly`,`width`=460, `size`=58 (defaults to the side with more room) — check the point lands on the subject in the contact sheet |
+| `lowerthird` | `title`, `sub`, `top`=1060, `icon`: `none` to drop the location pin |
+| `cta` | `on`, `button`, `detail`, `handle`, `logo` (defaults to brand logo), `icon`: `none` to drop the WhatsApp glyph |
+
+## Safe zones (checked by qa.py)
+
+On 1080×1920 the platform UI covers the top 200 px, the bottom 380 px and,
+below y=860, a 120 px column of action buttons on the right. Keep every graphic and the captions inside the
+remaining area; `qa.py` fails the reel otherwise.

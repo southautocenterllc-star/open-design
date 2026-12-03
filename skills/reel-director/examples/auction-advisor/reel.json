@@ -1,0 +1,325 @@
+{
+  "title": "Car-auction advisor — 43 s sales reel (es-CO)",
+  "stock_dir": "stock/",
+  "voice": {
+    "engine": "edge",
+    "voice": "es-CO-SalomeNeural",
+    "rate": "+4%",
+    "pitch": "+0Hz",
+    "spoken": {
+      "IAA": "I A A"
+    }
+  },
+  "brand": {
+    "logo": "brand/logo.png",
+    "font_display": "brand/montserrat.woff2"
+  },
+  "music": {
+    "file": "music/corporate-bed.wav",
+    "gain_db": -15
+  },
+  "intro": {
+    "file": "brand/intro-on-black.mp4",
+    "duration": 3.04,
+    "vo_offset": 0.3,
+    "plate": {
+      "file": "drone_rotate.mov",
+      "start": 18
+    }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "say": "Mientras tú lo piensas… otros ya están ganando dinero con carros de subasta en Estados Unidos.",
+      "rate": "+5%",
+      "pitch": "+2Hz",
+      "shots": [
+        {
+          "file": "storage_lot.mov",
+          "from": 1,
+          "until": "ganando"
+        },
+        {
+          "file": "mk_18304.mp4",
+          "from": 1.5,
+          "until": "subasta"
+        },
+        {
+          "file": "drone_rotate.mov",
+          "from": 4
+        }
+      ],
+      "graphics": [
+        {
+          "type": "pill",
+          "text": "*Subastas de carros en USA* 🇺🇸"
+        },
+        {
+          "type": "headline",
+          "text": "¿Y TÚ?",
+          "on": "estados",
+          "size": 150,
+          "style": "gold"
+        }
+      ]
+    },
+    {
+      "id": "intro",
+      "kind": "intro",
+      "say": "Con nosotros, tú también puedes.",
+      "rate": "+2%",
+      "pitch": "+1Hz"
+    },
+    {
+      "id": "auction",
+      "say": "Copart, IAA, Adesa… subastan miles de carros todos los días.",
+      "rate": "+6%",
+      "shots": [
+        {
+          "file": "port_rows_v.mov",
+          "from": 2,
+          "until": "subastan"
+        },
+        {
+          "file": "pickup_yard.mov",
+          "from": 2,
+          "until": "carros"
+        },
+        {
+          "file": "salvage_burned.mov",
+          "from": 3,
+          "cx": 0.45
+        }
+      ],
+      "graphics": [
+        {
+          "type": "logos",
+          "top": 250,
+          "items": [
+            {
+              "src": "brand/auction-logo-1.png",
+              "w": 300,
+              "h": 241,
+              "on": "copart"
+            },
+            {
+              "src": "brand/auction-logo-2.png",
+              "w": 300,
+              "h": 199,
+              "on": "iaa"
+            },
+            {
+              "src": "brand/auction-logo-3.png",
+              "w": 300,
+              "h": 246,
+              "on": "adesa"
+            }
+          ],
+          "caption": "*+ MILES DE VEHÍCULOS*",
+          "caption_sub": "CADA DÍA",
+          "caption_on": "miles"
+        }
+      ]
+    },
+    {
+      "id": "risk",
+      "say": "Pero ojo: si entras sin saber, pagas de más… o te llevas un carro con daños ocultos.",
+      "rate": "+3%",
+      "pitch": "-1Hz",
+      "shots": [
+        {
+          "file": "crash_v.mov",
+          "from": 2,
+          "until": "llevas",
+          "grade": "danger"
+        },
+        {
+          "file": "hail_shop.mov",
+          "from": 3,
+          "cx": 0.42,
+          "grade": "danger"
+        }
+      ],
+      "graphics": [
+        {
+          "type": "chips",
+          "items": [
+            {
+              "text": "PAGAR DE MÁS",
+              "on": "pagas"
+            },
+            {
+              "text": "DAÑOS OCULTOS",
+              "on": "daños"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advice",
+      "say": "Nosotros te decimos qué carro comprar, cuánto pujar… y cómo cuidar tu presupuesto.",
+      "shots": [
+        {
+          "file": "inspect_dmg.mov",
+          "from": 1,
+          "cx": 0.42,
+          "speed": 0.6,
+          "until": "cuánto"
+        },
+        {
+          "file": "laptop_win.mov",
+          "from": 0.3,
+          "until": "cómo"
+        },
+        {
+          "file": "money_count.mov",
+          "from": 2
+        }
+      ],
+      "graphics": [
+        {
+          "type": "checklist",
+          "title": "TE ASESORAMOS",
+          "items": [
+            {
+              "text": "Qué carro comprar",
+              "on": "comprar"
+            },
+            {
+              "text": "Cuánto pujar",
+              "on": "pujar"
+            },
+            {
+              "text": "Tu presupuesto bajo control",
+              "on": "presupuesto"
+            }
+          ]
+        },
+        {
+          "type": "bid",
+          "on": "pujar",
+          "win_on": "presupuesto",
+          "from": 2800,
+          "to": 4150,
+          "cap": 4200,
+          "lot": "LOTE #0427"
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "say": "Te acompañamos en la compra, y en toda la restauración.",
+      "rate": "+2%",
+      "pitch": "+1Hz",
+      "shots": [
+        {
+          "file": "handshake_ws.mov",
+          "from": 1,
+          "cx": 0.42,
+          "until": "toda"
+        },
+        {
+          "file": "paint_booth.mov",
+          "from": 1,
+          "cx": 0.55
+        }
+      ],
+      "graphics": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "text": "Compra",
+              "on": "compra"
+            },
+            {
+              "text": "Restauración",
+              "on": "restauración"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trust",
+      "say": "Tú pones las ganas. Nosotros, la experiencia.",
+      "rate": "-3%",
+      "pitch": "-2Hz",
+      "captions": false,
+      "shots": [
+        {
+          "file": "keys.mov",
+          "from": 1.2,
+          "until": "nosotros"
+        },
+        {
+          "file": "welding_4k.mov",
+          "from": 0.8
+        }
+      ],
+      "graphics": [
+        {
+          "type": "headline",
+          "text": "TÚ PONES\n*LAS GANAS*",
+          "on": "tú",
+          "size": 96,
+          "top": 300
+        },
+        {
+          "type": "headline",
+          "text": "NOSOTROS,\n*LA EXPERIENCIA*",
+          "on": "nosotros",
+          "size": 76,
+          "top": 600
+        }
+      ]
+    },
+    {
+      "id": "money",
+      "say": "Esta es tu oportunidad de ganarte un dinero extra.",
+      "rate": "+2%",
+      "pitch": "+2Hz",
+      "captions": false,
+      "shots": [
+        {
+          "file": "money_biz_4k.mov",
+          "from": 3
+        }
+      ],
+      "graphics": [
+        {
+          "type": "headline",
+          "text": "DINERO\nEXTRA",
+          "on": "dinero",
+          "size": 200,
+          "top": 520,
+          "style": "gold",
+          "glow": true,
+          "grow": true
+        }
+      ]
+    },
+    {
+      "id": "cta",
+      "say": "No lo dejes para mañana. ¡Escríbenos ya por WhatsApp!",
+      "rate": "+5%",
+      "pitch": "+3Hz",
+      "shots": [
+        {
+          "file": "mk_52427.mp4",
+          "grade": "dark"
+        }
+      ],
+      "graphics": [
+        {
+          "type": "cta",
+          "on": "escríbenos",
+          "button": "ESCRÍBENOS POR WHATSAPP",
+          "detail": "+1 (555) 010-0199",
+          "handle": "TUMARCA"
+        }
+      ]
+    }
+  ]
+}
