@@ -13,8 +13,8 @@ from typing import Any
 
 from reel_common import ReelError, load_json
 
-GRAPHIC_TYPES = {"pill", "headline", "logos", "chips", "checklist", "steps", "bid", "callout", "lowerthird", "icons", "cta"}
-GRADES = {"cine", "vivid", "danger", "dark", "none"}
+GRAPHIC_TYPES = {"pill", "headline", "logos", "chips", "checklist", "steps", "bid", "callout", "lowerthird", "icons", "cta", "phone"}
+GRADES = {"cine", "vivid", "clean", "danger", "dark", "none"}
 
 
 def norm_word(text: str) -> str:

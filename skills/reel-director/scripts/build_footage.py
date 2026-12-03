@@ -36,9 +36,12 @@ GRADES = {
     "danger": "eq=contrast=1.18:saturation=0.7:brightness=-0.04,colorbalance=rs=.1:gs=-.03:bs=-.05:rh=.05",
     "dark": ("eq=contrast=1.12:saturation=1.1:brightness=-0.09:gamma=0.97,"
              "colorbalance=rs=-.05:gs=-.01:bs=.06:rh=.07:gh=.02:bh=-.06"),
+    # talking-head A-roll: keep a bright, natural office look
+    "clean": "eq=contrast=1.04:saturation=1.04:brightness=0.03:gamma=1.08,cas=0.35",
     "none": "null",
 }
 FINISH = "vignette=angle=PI/4.6,noise=alls=5:allf=t+u,format=yuv420p"
+FINISH_CLEAN = "noise=alls=3:allf=t+u,format=yuv420p"  # no vignette: keeps a bright room bright
 SOFT_UPSCALE = 1.9  # QA warns above this source->output magnification
 
 
@@ -54,7 +57,7 @@ def layout(spec: dict[str, Any], vo: list[dict[str, Any]]) -> dict[str, Any]:
     by_id = {v["id"]: v for v in vo}
     t, gap = 0.0, spec["gap"]
     tl: dict[str, Any] = {"fps": spec["fps"], "size": spec["size"], "brand": spec["brand"],
-                          "captions_top": spec.get("captions_top", 1290), "scenes": [], "shots": []}
+                          "captions_top": spec.get("captions_top", 1290), "shade": spec.get("shade", 1), "scenes": [], "shots": []}
     for i, sc in enumerate(spec["scenes"]):
         start, line = t, by_id.get(sc["id"])
         is_last = i == len(spec["scenes"]) - 1
@@ -124,7 +127,8 @@ def _shot_cmd(spec: dict[str, Any], sh: dict[str, Any], n: int, zoom_in: bool, o
     pts = f"setpts={1 / speed:.4f}*PTS," if speed != 1 else ""
     # hold the last frame if the source ends early, so a short clip can never shift the cut list
     pts += f"tpad=stop_mode=clone:stop_duration={n / spec['fps'] + 1:.2f},"
-    vf = f"{pts}{crop}{big},{zp},{GRADES[sh.get('grade', 'cine')]},{FINISH}"
+    grade = sh.get('grade', 'cine')
+    vf = f"{pts}{crop}{big},{zp},{GRADES[grade]},{FINISH_CLEAN if grade == 'clean' else FINISH}"
     return ["ffmpeg", "-v", "error", "-y", "-ss", f"{sh.get('from', 0):.3f}", "-i", sh["file"],
             "-map", "0:v:0", "-vf", vf, *enc]
 
@@ -136,7 +140,8 @@ def render(spec: dict[str, Any], tl: dict[str, Any], work: Path, jobs: int) -> P
     for i, sh in enumerate(tl["shots"]):
         n = round((sh["start"] + sh["dur"]) * fps) - round(sh["start"] * fps)
         src = sh.get("file") or spec["intro"]["file"]
-        key = json.dumps([sh, n, i % 2, spec["size"], Path(src).stat().st_mtime, spec.get("intro")],
+        key = json.dumps([sh, n, i % 2, spec["size"], Path(src).stat().st_mtime, spec.get("intro"),
+                          GRADES.get(sh.get("grade", "cine")), FINISH, FINISH_CLEAN],  # filter edits invalidate the cache
                          sort_keys=True, default=str)
         out = cache / f"shot_{hashlib.sha1(key.encode()).hexdigest()[:12]}.mp4"
         if sh["kind"] == "stock":

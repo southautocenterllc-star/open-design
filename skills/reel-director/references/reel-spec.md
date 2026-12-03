@@ -53,7 +53,7 @@ folder; shot `file`s and the intro `plate` resolve from `stock_dir`.
 
 Shot fields: `file`, `from` (source seconds), `until` (spoken word, prefix
 and accent-insensitive; `until_nth` picks a later occurrence), `cx` (horizontal
-centre of the 9:16 crop, 0–1), `grade` (`cine` | `vivid` for paint/product/phone footage: denoise + sharpen + richer colour | `danger` | `dark` | `none`),
+centre of the 9:16 crop, 0–1), `grade` (`cine` | `vivid` for paint/product/phone footage: denoise + sharpen + richer colour | `clean` for a presenter in a bright office | `danger` | `dark` | `none`),
 `speed` (0.6 = slow motion; use on 50/60 fps sources).
 
 ## Graphics
@@ -75,6 +75,7 @@ breaks a line. `top` is the y position in px.
 | `callout` | point `x`,`y` on the subject (px in the 1080×1920 frame), `text`, `sub`, label `lx`,`ly`,`width`=460, `size`=58 (defaults to the side with more room) — check the point lands on the subject in the contact sheet |
 | `lowerthird` | `title`, `sub`, `top`=1060, `icon`: `none` to drop the location pin |
 | `icons` | `items`: [{`icon`, `text`, `on`}] → row of round gold badges, `top`=300, `size`=34 |
+| `phone` | `title`, `sub`, `chat` (`[{text, me}]`, bubbles appear one by one) or `image` (a screenshot), `avatar` (defaults to brand logo), `top`=250 |
 | `cta` | `on`, `button`, `detail`, `handle`, `logo` (defaults to brand logo), `icon`: `none` to drop the WhatsApp glyph |
 
 Icons (`icon` on `pill`, `chips` / `steps` items, `icons` items, `lowerthird`; `detail_icon` on `cta`):
@@ -88,6 +89,8 @@ remaining area; `qa.py` fails the reel otherwise.
 
 ## Camera moves and themes
 
+- `shade` (top level, default 1): strength of the dark top/bottom gradient behind the graphics; lower it (e.g. 0.3) for a bright presenter shot whose wall logo must stay visible.
+
 - Shot `move`: `crash` (snap zoom-in, then a slow creep), `dolly` (strong push-in), `pan` (lateral slide). Omit it for the default gentle push in/out.
-- `brand.theme`: `chrome` swaps the gold palette of every graphic for silver (for black/silver marks); `tech` is a HUD look: dark glass panels with cut corners and a neon-blue edge, blue icons, uppercase captions with the spoken word boxed. Omit it to keep gold.
+- `brand.theme`: `chrome` swaps the gold palette of every graphic for silver (for black/silver marks); `tech` is a HUD look: dark glass panels with cut corners and a neon-blue edge, blue icons, uppercase captions with the spoken word boxed; `chrome-tech` is the same HUD in polished silver (chrome edges, chrome caption box). Omit it to keep gold.
 - An intro clip with no audio track is fine: the mix simply skips its sound.

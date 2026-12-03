@@ -58,6 +58,7 @@ document.documentElement.style.cssText = document.body.style.cssText = `width:${
 if (BRAND.font_display) document.head.insertAdjacentHTML('beforeend',
   `<style>@font-face{font-family:"Display";src:url("${url(BRAND.font_display)}");font-weight:100 900}</style>`);
 $('shade').style.background = 'linear-gradient(180deg,rgba(0,0,0,.7) 0%,rgba(0,0,0,.35) 25%,rgba(0,0,0,0) 42%,rgba(0,0,0,0) 55%,rgba(0,0,0,.72) 100%)';
+$('shade').style.opacity = TL.shade ?? 1;  // spec `shade`: lower it when the top of the frame must stay readable (a logo wall)
 Object.assign($('sweep').style, { width: '900px', height: H * 1.7 + 'px', left: 0, top: -H / 3 + 'px', opacity: 0,
   background: 'linear-gradient(90deg,transparent,rgba(246,214,130,0) 20%,rgba(246,214,130,.55) 45%,rgba(255,251,233,.8) 50%,rgba(246,214,130,.55) 55%,rgba(246,214,130,0) 80%,transparent)' });
 $('caps').style.top = (TL.captions_top || 1290) + 'px';
@@ -248,6 +249,31 @@ const BUILD = {
       el.style.transform = `translateX(${(1 - expoOut(prog(t, tin, tin + .4))) * -40}px)`;
     });
   },
+  phone(sc, g, out) {   // phone mockup: a WhatsApp-style chat (g.chat) or a screenshot (g.image) slides up
+    const avatar = g.avatar || BRAND.logo;
+    const msgs = (g.chat || []).map((m) => `<div class="msg" style="align-self:${m.me ? 'flex-end' : 'flex-start'};max-width:80%;
+        background:${m.me ? '#d9fdd3' : '#fff'};color:#111;padding:14px 18px;border-radius:18px;font:600 25px/1.3 system-ui,sans-serif;
+        box-shadow:0 1px 1px rgba(0,0,0,.15);opacity:0">${esc(m.text)}</div>`).join('');
+    const screen = g.image ? `<img src="${url(g.image)}" style="width:100%;height:100%;object-fit:cover">`
+      : `<div style="height:100%;display:flex;flex-direction:column;background:#efeae2">
+        <div style="background:#075e54;color:#fff;padding:74px 22px 18px;display:flex;align-items:center;gap:16px;font-family:system-ui,sans-serif">
+          ${avatar ? `<div style="width:64px;height:64px;flex:none;border-radius:50%;background:#101214 url('${url(avatar)}') center/72% no-repeat"></div>` : ''}
+          <div><div style="font-weight:800;font-size:28px">${esc(g.title || '')}</div><div style="font-size:20px;opacity:.85">${esc(g.sub || 'online')}</div></div></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:14px;padding:24px 18px">${msgs}</div></div>`;
+    const el = box(`<div style="width:440px;height:900px;border-radius:66px;padding:16px;background:linear-gradient(145deg,#4a4e55,#0d0e10 60%,#2a2d31);
+        box-shadow:0 50px 100px rgba(0,0,0,.6),inset 0 0 0 3px rgba(255,255,255,.2)">
+        <div style="position:relative;width:100%;height:100%;border-radius:52px;overflow:hidden">${screen}
+        <div style="position:absolute;left:50%;top:16px;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000"></div></div></div>`,
+      `left:${(W - 440) / 2}px;top:${g.top ?? 250}px`);
+    const bubbles = [...el.querySelectorAll('.msg')], tin = when(sc, g, sc.start + .2);
+    updaters.push((t) => {
+      const p = expoOut(prog(t, tin, tin + .55)), po = prog(t, out - .25, out);
+      el.style.opacity = t < tin || t >= out ? 0 : 1 - po;
+      el.style.transform = `translateY(${(1 - p) * 300}px) rotate(${(1 - p) * 4}deg)`;
+      bubbles.forEach((b, i) => { const q = prog(t, tin + .5 + i * .45, tin + .7 + i * .45);
+        b.style.opacity = q; b.style.transform = `translateY(${(1 - q) * 14}px)`; });
+    });
+  },
   cta(sc, g, out) {
     const dim = box('', `left:0;top:0;width:${W}px;height:${H}px;background:radial-gradient(ellipse 80% 55% at 50% 45%,rgba(0,0,0,.35),rgba(0,0,0,.82))`);
     const logo = g.logo || BRAND.logo;
@@ -259,11 +285,12 @@ const BUILD = {
       <div class="shadow" style="margin-top:26px;font-weight:700;font-size:30px;letter-spacing:.32em;color:#e9dcc0">${esc(g.handle || '')}</div>`,
       `left:0;width:${W}px;top:${(g.top ?? 360) + 280}px;text-align:center`);
     const tin = when(sc, g, sc.start + .6), end = DUR + 1, b = btn.querySelector('.btn');
+    const t0 = g.on || g.at != null ? tin - .6 : sc.start;  // a timed CTA dims the scene just before it lands
     let fitted = false;  // long button labels shrink to stay clear of the right-hand action buttons
     updaters.push((t) => {
       if (!fitted) { fitted = true; for (let fs = 46; b.offsetWidth > W - 260 && fs > 30; fs -= 2) b.style.fontSize = fs + 'px'; }
-      dim.style.opacity = expoOut(prog(t, sc.start, sc.start + .5)) * (t < end ? 1 : 0);
-      if (lg) pop(lg, t, sc.start + .1, end, 'scale');
+      dim.style.opacity = expoOut(prog(t, t0, t0 + .5)) * (t < end ? 1 : 0);
+      if (lg) pop(lg, t, t0 + .1, end, 'scale');
       pop(btn, t, tin, end, 'up', 90);
       b.style.transform = t - tin > .6 ? `scale(${1 + .04 * Math.max(0, Math.sin((t - tin - .6) * 5))})` : '';
     });
