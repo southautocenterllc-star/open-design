@@ -34,7 +34,7 @@ folder; shot `file`s and the intro `plate` resolve from `stock_dir`.
 {
   "id": "hook",                          // unique
   "kind": "scene",                       // or "intro" (plays the intro clip; no shots)
-  "say": "Mientras tú lo piensas… otros ya están ganando dinero.",
+  "say": "Mientras tú lo piensas… | otros ya están ganando dinero.",  // | = breath group; "[+6%,+2Hz] " prefix per phrase
   "rate": "+5%", "pitch": "+2Hz",        // optional delivery for this line
   "captions": true,                      // false when a big headline already carries the words
   "shots": [

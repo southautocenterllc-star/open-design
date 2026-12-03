@@ -4,7 +4,9 @@
 Each scene's `say` text is spoken with the spec voice; `rate`/`pitch` on the
 scene override the defaults, which is what keeps the read from sounding
 robotic (vary the delivery per line, keep rates between -5% and +8%).
-`spoken` maps on-screen spellings to how they must be pronounced
+Split a line into breath groups with `|` (each phrase is synthesised on its own
+and joined with a pause that follows its punctuation); `[+6%,+2Hz]` at the start
+of a phrase changes its delivery. `spoken` maps on-screen spellings to how they must be pronounced
 (e.g. {"IAA": "I A A"}); word timings are mapped back to the on-screen text.
 
 Writes <work>/vo/<scene>.wav (48 kHz mono, silence trimmed) and
@@ -21,6 +23,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +35,40 @@ def _spoken_text(text: str, spoken: dict[str, str]) -> str:
     for shown, said in spoken.items():
         text = text.replace(shown, said)
     return text
+
+
+def _phrases(text: str, rate: str, pitch: str) -> list[tuple[str, str, str]]:
+    """Split `say` on `|` into breath groups. Each is synthesised on its own, so it gets its
+    own natural contour; an optional `[+6%,+2Hz]` prefix changes the delivery of that phrase."""
+    out = []
+    for raw in text.split("|"):
+        raw, r, p = raw.strip(), rate, pitch
+        m = re.match(r"^\[([+-]\d+%)\s*(?:,\s*([+-]\d+Hz))?\]\s*", raw)
+        if m:
+            r, p, raw = m.group(1), m.group(2) or pitch, raw[m.end():]
+        if raw:
+            out.append((raw, r, p))
+    return out
+
+
+def _pause_after(phrase: str) -> float:
+    """Breath between phrases, from how the phrase ends."""
+    end = phrase.rstrip()[-1:]
+    return {"…": 0.30, ".": 0.26, "!": 0.24, "?": 0.24, ":": 0.16, ",": 0.12, ";": 0.16}.get(end, 0.08)
+
+
+def _join(parts: list[tuple[Path, float]], wav: Path) -> None:
+    if len(parts) == 1:
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(parts[0][0]), "-c", "copy", str(wav)])
+        return
+    cmd, chains = ["ffmpeg", "-v", "error", "-y"], []
+    for i, (part, pause) in enumerate(parts):
+        cmd += ["-i", str(part)]
+        chains.append(f"[{i}:a]apad=pad_dur={pause:.3f}[p{i}]")
+    lab = "".join(f"[p{i}]" for i in range(len(parts)))
+    cmd += ["-filter_complex", ";".join(chains) + f";{lab}concat=n={len(parts)}:v=0:a=1[a]", "-map", "[a]",
+            "-ar", "48000", "-ac", "1", str(wav)]
+    run(cmd)
 
 
 def _remap_words(words: list[dict[str, Any]], spoken: dict[str, str]) -> list[dict[str, Any]]:
@@ -92,17 +129,26 @@ def make_voiceover(spec: dict[str, Any], work: Path, force: bool = False) -> lis
         if sc.get("kind") == "intro" and not sc.get("say"):
             continue
         sid, text = sc["id"], sc["say"]
-        mp3, wav = out_dir / f"{sid}.mp3", out_dir / f"{sid}.wav"
-        words = asyncio.run(_edge(_spoken_text(text, spoken), v["voice"], sc.get("rate", v["rate"]),
-                                  sc.get("pitch", v["pitch"]), mp3))
-        trim = max(words[0]["start"] - 0.04, 0.0)
-        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{trim:.3f}", "-i", str(mp3), "-af",
-             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.06,areverse,"
-             "aresample=48000", "-ac", "1", str(wav)])
+        wav = out_dir / f"{sid}.wav"
+        parts, words, t0 = [], [], 0.0
+        phrases = _phrases(text, sc.get("rate", v["rate"]), sc.get("pitch", v["pitch"]))
+        for i, (phrase, rate, pitch) in enumerate(phrases):
+            mp3, part = out_dir / f"{sid}.{i}.mp3", out_dir / f"{sid}.{i}.wav"
+            pw = asyncio.run(_edge(_spoken_text(phrase, spoken), v["voice"], rate, pitch, mp3))
+            trim = max(pw[0]["start"] - 0.04, 0.0)
+            run(["ffmpeg", "-v", "error", "-y", "-ss", f"{trim:.3f}", "-i", str(mp3), "-af",
+                 "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.06,areverse,"
+                 "aresample=48000", "-ac", "1", str(part)])
+            pdur = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                              str(part)]).stdout)
+            words += [{"text": w["text"], "start": round(t0 + w["start"] - trim, 3),
+                       "end": round(t0 + w["end"] - trim, 3)} for w in pw]
+            pause = _pause_after(phrase) if i < len(phrases) - 1 else 0.0
+            parts.append((part, pause))
+            t0 += pdur + pause
+        _join(parts, wav)
         dur = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                          str(wav)]).stdout)
-        words = [{"text": w["text"], "start": round(w["start"] - trim, 3), "end": round(w["end"] - trim, 3)}
-                 for w in words]
         words = _remap_words(words, spoken)
         result.append({"id": sid, "file": str(wav), "duration": round(dur, 3), "words": words})
         print(f"vo {sid} {dur:.2f}s  " + " ".join(w["text"] for w in words), flush=True)

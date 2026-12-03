@@ -13,7 +13,7 @@ triggers:
   - "video promocional"
   - "video para redes"
 od:
-  mode: video
+  mode: utility
   category: video-generation
 ---
 
@@ -50,12 +50,17 @@ FFmpeg 6+, Python 3.10+, `pip install edge-tts`, Node 22.18+ with
    `examples/auction-advisor/reel.json`). Aim for a cut every 1–2 s: give
    each line 2–3 shots split with `until` words. Vary `rate`/`pitch` per line
    (energetic hook and CTA, slower trust line) — a flat rate is what makes
-   TTS sound robotic. Keep rates between -5% and +8%.
+   TTS sound robotic. Keep rates between -5% and +8%. Break long lines into
+   breath groups with `|` (`"¿Te chocaron el carro? | [-2%] Tranquilo…"`):
+   each phrase is read with its own intonation and a real pause, which is the
+   biggest single step from "TTS" to "person".
    Voice: when the script mixes in English words (brand names, "upgrade",
    "WhatsApp", US city names) use a multilingual voice such as
    `en-US-AvaMultilingualNeural` / `en-US-AndrewMultilingualNeural`: they
-   read Spanish naturally and say the English words in English. Single-locale
-   voices need a `spoken` respelling instead.
+   read Spanish naturally and say the English words in English, but with a
+   foreign accent. When the client wants a local accent (e.g. es-CO), keep the
+   local voice and respell the English words in `spoken`
+   (`"upgrade": "ápgreid"`, `"Charlotte": "Sharlot"`).
 5. **Render:** `python scripts/make_reel.py reel.json --work work/ --out reel.mp4`
    (`--from footage|overlay|mix|qa` to resume; shots and voice are cached).
 6. **QA gate.** `make_reel.py` ends with `qa.py`. Fix every ERROR and re-run.
